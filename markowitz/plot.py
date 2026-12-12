@@ -6,6 +6,8 @@ import pandas as pd
 from matplotlib.figure import Figure
 from matplotlib.ticker import PercentFormatter
 
+from markowitz.performance import drawdowns
+
 
 def plot_frontier(
     simulated: pd.DataFrame,
@@ -78,4 +80,36 @@ def plot_frontier(
     ax.set_title(f"{len(simulated):,} random portfolios and the efficient frontier")
     ax.legend(loc="upper left")
     ax.grid(alpha=0.3)
+    return fig
+
+
+def plot_backtest(daily: pd.DataFrame, weights: pd.DataFrame, weights_label: str) -> Figure:
+    """Three panels sharing a time axis: growth of $1 for each strategy, drawdowns, and how
+    one strategy's weights changed at each rebalance."""
+    fig = Figure(figsize=(11, 10), layout="constrained")
+    growth_ax, drawdown_ax, weights_ax = fig.subplots(3, 1, sharex=True, height_ratios=[3, 1.5, 2])
+
+    (1 + daily).cumprod().plot(ax=growth_ax, lw=1.5)
+    growth_ax.set_ylabel("Growth of $1")
+    growth_ax.set_title("Out-of-sample backtest, rebalanced monthly")
+
+    drawdowns(daily).plot(ax=drawdown_ax, lw=1, legend=False)
+    drawdown_ax.set_ylabel("Drawdown")
+    drawdown_ax.yaxis.set_major_formatter(PercentFormatter(1.0))
+
+    target = weights.reindex(daily.index, method="ffill").dropna()
+    target.plot.area(ax=weights_ax, lw=0, cmap="tab10")
+    weights_ax.set_ylabel(f"{weights_label} weights")
+    weights_ax.set_ylim(0, 1)
+    weights_ax.yaxis.set_major_formatter(PercentFormatter(1.0))
+    weights_ax.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.12),
+        ncols=len(weights.columns),
+        fontsize="small",
+    )
+    weights_ax.set_xlabel("")
+
+    for ax in (growth_ax, drawdown_ax, weights_ax):
+        ax.grid(alpha=0.3)
     return fig

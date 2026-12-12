@@ -58,11 +58,36 @@ What the numbers show:
 - **Random search gets close to the minimum and misses the maximum.** The lowest-volatility random portfolio comes within 0.2 points of the solved one (9.68% against 9.50%), but the best random Sharpe ratio falls well short (1.046 against 1.142). The maximum-Sharpe portfolio holds only two assets, and uniformly random weights are almost never that concentrated. In the chart, the cloud never reaches the upper part of the frontier. Random sampling gives a good picture of the trade-off but makes a poor optimizer.
 - **The maximum-Sharpe portfolio is a bet on the past.** It holds only QQQ and gold, the two best performers of 2016-2025.
 
+## Out-of-sample backtest
+
+The results above are in-sample: the weights were chosen with all ten years of data in view, including the years they are judged on. The backtest asks what would have happened without that hindsight.
+
+At the end of each month it estimates expected returns and the covariance matrix from the trailing three years only, solves for the weights, and holds them through the next month, letting them drift with prices. Trading costs of 10 basis points are charged on everything bought and sold. The first three years only feed the first estimate, so returns run from February 2019 to December 2025.
+
+![Growth of $1, drawdowns and the max-Sharpe weights over time](docs/backtest.png)
+
+| 2019-02 to 2025-12 | CAGR | Volatility | Sharpe | Max drawdown | Turnover a year |
+|---|---:|---:|---:|---:|---:|
+| Max Sharpe | 15.0% | 13.6% | 0.91 | -30.5% | 269% |
+| Min volatility | 9.6% | 10.7% | 0.66 | -27.0% | 67% |
+| Equal weight | 10.8% | 15.1% | 0.58 | -27.3% | 29% |
+| SPY only | 16.1% | 19.8% | 0.72 | -33.7% | 0% |
+| Max Sharpe, hindsight | 20.1% | 14.2% | 1.18 | -21.4% | 30% |
+
+The hindsight row holds the max-Sharpe weights solved on all 2016-2025 data for the whole period. Nobody could have held that portfolio; it shows how much hindsight is worth.
+
+What the backtest shows:
+
+- **Hindsight flatters the method.** Choosing weights without seeing the future cut the Sharpe ratio from 1.18 to 0.91 and annual growth from 20.1% to 15.0%.
+- **It still beat SPY on risk-adjusted terms.** The real max-Sharpe strategy ran at two-thirds of SPY's volatility, with a smaller worst drawdown and a higher Sharpe ratio (0.91 against 0.72). SPY still grew slightly faster.
+- **Correlations change.** Going into 2022 the strategy held about 40% in long-term Treasuries, because over the previous three years bonds had risen when stocks fell. In 2022 both fell together and the strategy lost 24%, more than SPY.
+- **The weights are unstable.** The max-Sharpe portfolio was 95% SPY in January 2024 and 74% gold a year later. Small changes in the estimated returns swing the answer, so the strategy trades 2.7 times its value a year. At 10 basis points that costs about 0.27% a year.
+
 ## Limitations
 
 - **Estimation error.** Expected returns estimated from history are noisy, and the optimizer leans hardest on the assets whose returns are most overstated. Small changes in the inputs can move the weights a lot. This is the best-known weakness of mean-variance optimization.
-- **Backward-looking.** Ten years of returns say little about the next ten. The results describe this sample, not a forecast.
-- **Long-only and frictionless.** No short selling or leverage, and no trading costs, taxes or rebalancing.
+- **Backward-looking.** Ten years of returns say little about the next ten. The backtest avoids hindsight, but its seven years are still one sample, not a forecast.
+- **Long-only, with simple costs.** No short selling or leverage. The backtest charges a flat 10 basis points on turnover and ignores taxes, bid-ask spreads that widen in a crisis, and the price impact of large trades.
 - **Volatility as risk.** The model only sees variance. It ignores fat tails, drawdowns and correlations that rise in a crisis.
 
 ## Usage
@@ -73,6 +98,8 @@ Requires Python 3.11+.
 pip install -e .
 python -m markowitz                       # 10,000 portfolios, seed 0, writes docs/frontier.png
 python -m markowitz --portfolios 50000 --seed 7 --risk-free 0.04
+python -m markowitz.backtest              # 3-year lookback, 10 bps costs, writes docs/backtest.png
+python -m markowitz.backtest --lookback-years 5 --cost-bps 20
 ```
 
 The price data is stored in `data/`, so results are reproducible and nothing is downloaded. To refresh it from Yahoo Finance:
@@ -99,7 +126,9 @@ ruff check . && ruff format --check .
 | `markowitz/portfolio.py` | Return, volatility and Sharpe ratio of a portfolio |
 | `markowitz/simulate.py` | Random portfolios |
 | `markowitz/optimize.py` | Minimum volatility, maximum Sharpe, efficient frontier |
-| `markowitz/plot.py` | The chart |
+| `markowitz/backtest.py` | Walk-forward backtest and its command line |
+| `markowitz/performance.py` | Growth, volatility, Sharpe ratio, drawdowns, calendar-year returns |
+| `markowitz/plot.py` | The charts |
 | `markowitz/__main__.py` | The command line |
 
 ## License
