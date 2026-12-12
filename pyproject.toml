@@ -27,6 +27,9 @@ dependencies = [
 fetch = ["yfinance>=0.2.40"]
 dev = ["pytest>=8", "ruff>=0.8"]
 
+[project.scripts]
+markowitz = "markowitz.__main__:main"
+
 [project.urls]
 Homepage = "https://github.com/owen-alderson/markowitz"
 
