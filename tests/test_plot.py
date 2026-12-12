@@ -19,9 +19,17 @@ def chart_inputs():
     return simulate_portfolios(MU, COV, 0.02, n=300), efficient_frontier(MU, COV, points=10)
 
 
+ASSETS = pd.DataFrame({"return": MU, "volatility": np.sqrt(np.diag(COV))})
+
+
 def draw(simulated, frontier):
     return plot_frontier(
-        simulated, frontier, min_vol=(0.09, 0.06), max_sharpe=(0.12, 0.075), risk_free=0.02
+        simulated,
+        frontier,
+        ASSETS,
+        min_vol=(0.09, 0.06),
+        max_sharpe=(0.12, 0.075),
+        risk_free=0.02,
     )
 
 
@@ -49,3 +57,8 @@ def test_plot_frontier_marks_optimal_portfolios_and_capital_market_line(chart_in
     assert (x[0], y[0]) == (0.0, 0.02)  # starts at the risk-free rate
     slope = (y[1] - y[0]) / (x[1] - x[0])
     assert slope == pytest.approx((0.075 - 0.02) / 0.12)  # the max-Sharpe portfolio's Sharpe
+
+
+def test_plot_frontier_labels_each_asset(chart_inputs):
+    ax = draw(*chart_inputs).axes[0]
+    assert [text.get_text() for text in ax.texts] == ["A", "B", "C"]

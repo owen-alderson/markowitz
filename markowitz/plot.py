@@ -10,12 +10,14 @@ from matplotlib.ticker import PercentFormatter
 def plot_frontier(
     simulated: pd.DataFrame,
     frontier: pd.DataFrame,
+    assets: pd.DataFrame,
     *,
     min_vol: tuple[float, float],
     max_sharpe: tuple[float, float],
     risk_free: float,
 ) -> Figure:
     """Risk (x) against return (y): random portfolios coloured by Sharpe ratio, the frontier,
+    each single asset (``assets`` has return and volatility columns, one row per ticker),
     and the optimal portfolios, each given as (volatility, return).
 
     The capital market line runs from the risk-free rate through the maximum-Sharpe
@@ -64,6 +66,11 @@ def plot_frontier(
         zorder=3,
         label="Maximum Sharpe",
     )
+    ax.scatter(assets["volatility"], assets["return"], marker="D", s=30, color="black", zorder=3)
+    for ticker, row in assets.iterrows():
+        ax.annotate(
+            ticker, (row["volatility"], row["return"]), xytext=(5, 4), textcoords="offset points"
+        )
     ax.set_xlabel("Annual volatility")
     ax.set_ylabel("Annual expected return")
     ax.xaxis.set_major_formatter(PercentFormatter(1.0))
