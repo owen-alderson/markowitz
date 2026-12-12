@@ -32,3 +32,10 @@ def min_volatility(cov: pd.DataFrame) -> pd.Series:
     sigma = cov.to_numpy()
     weights = _solve(lambda w: w @ sigma @ w, len(cov))
     return pd.Series(weights, index=cov.index)
+
+
+def max_sharpe(mu: pd.Series, cov: pd.DataFrame, risk_free: float) -> pd.Series:
+    """Weights of the long-only portfolio with the highest Sharpe ratio (the tangency portfolio)."""
+    m, sigma = mu.to_numpy(), cov.to_numpy()
+    weights = _solve(lambda w: -(w @ m - risk_free) / np.sqrt(w @ sigma @ w), len(mu))
+    return pd.Series(weights, index=mu.index)
