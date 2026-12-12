@@ -1,6 +1,16 @@
 import numpy as np
+import pandas as pd
+import pytest
 
-from markowitz.simulate import random_weights
+from markowitz.portfolio import portfolio_performance
+from markowitz.simulate import random_weights, simulate_portfolios
+
+MU = pd.Series({"A": 0.10, "B": 0.06, "C": 0.03})
+COV = pd.DataFrame(
+    [[0.04, 0.006, 0.0], [0.006, 0.0225, 0.0], [0.0, 0.0, 0.01]],
+    index=MU.index,
+    columns=MU.index,
+)
 
 
 def test_random_weights_are_long_only_and_fully_invested():
@@ -16,3 +26,18 @@ def test_random_weights_are_reproducible_from_the_seed():
     other = random_weights(10, 3, np.random.default_rng(7))
     np.testing.assert_array_equal(first, again)
     assert not np.array_equal(first, other)
+
+
+def test_simulate_portfolios_scores_each_weighting():
+    portfolios = simulate_portfolios(MU, COV, risk_free=0.02, n=500, seed=1)
+    assert list(portfolios.columns) == ["return", "volatility", "sharpe", "A", "B", "C"]
+    assert len(portfolios) == 500
+    row = portfolios.iloc[0]
+    ret, vol, sharpe = portfolio_performance(row[["A", "B", "C"]], MU, COV, 0.02)
+    assert (row["return"], row["volatility"], row["sharpe"]) == pytest.approx((ret, vol, sharpe))
+
+
+def test_simulate_portfolios_is_reproducible_from_the_seed():
+    first = simulate_portfolios(MU, COV, 0.02, n=100, seed=3)
+    again = simulate_portfolios(MU, COV, 0.02, n=100, seed=3)
+    pd.testing.assert_frame_equal(first, again)
