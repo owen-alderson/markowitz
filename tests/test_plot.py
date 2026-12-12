@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from markowitz.optimize import efficient_frontier
-from markowitz.plot import plot_frontier
+from markowitz.plot import plot_backtest, plot_frontier
 from markowitz.simulate import simulate_portfolios
 
 MU = pd.Series({"A": 0.10, "B": 0.07, "C": 0.05})
@@ -62,3 +62,17 @@ def test_plot_frontier_marks_optimal_portfolios_and_capital_market_line(chart_in
 def test_plot_frontier_labels_each_asset(chart_inputs):
     ax = draw(*chart_inputs).axes[0]
     assert [text.get_text() for text in ax.texts] == ["A", "B", "C"]
+
+
+def test_plot_backtest_draws_growth_drawdowns_and_weights(tmp_path):
+    days = pd.bdate_range("2024-01-01", periods=60)
+    rng = np.random.default_rng(0)
+    daily = pd.DataFrame(rng.normal(0.0005, 0.01, (60, 2)), index=days, columns=["one", "two"])
+    weights = pd.DataFrame({"A": [0.7, 0.2], "B": [0.3, 0.8]}, index=days[[0, 30]])
+    fig = plot_backtest(daily, weights, "one")
+    growth_ax, drawdown_ax, weights_ax = fig.axes
+    assert [line.get_label() for line in growth_ax.get_lines()] == ["one", "two"]
+    np.testing.assert_allclose(growth_ax.get_lines()[0].get_ydata(), (1 + daily["one"]).cumprod())
+    assert len(drawdown_ax.get_lines()) == 2
+    assert weights_ax.get_ylabel() == "one weights"
+    fig.savefig(tmp_path / "backtest.png")
