@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from markowitz.prices import download_prices, load_prices, save_prices
+from markowitz.prices import download_prices, load_prices, risk_free_rate, save_prices
 
 
 def fake_yfinance(closes: pd.DataFrame) -> types.ModuleType:
@@ -50,3 +50,7 @@ def test_save_and_load_round_trip(tmp_path, closes):
     save_prices(prices, path)
     loaded = load_prices(path)
     pd.testing.assert_frame_equal(loaded, prices, check_freq=False)
+
+
+def test_risk_free_rate_is_mean_yield_as_a_decimal():
+    assert risk_free_rate(pd.Series([2.0, 4.0, 3.0])) == pytest.approx(0.03)

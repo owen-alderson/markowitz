@@ -30,3 +30,8 @@ def save_prices(prices: pd.DataFrame, path: str | Path) -> None:
 
 def load_prices(path: str | Path) -> pd.DataFrame:
     return pd.read_csv(path, index_col="Date", parse_dates=True)
+
+
+def risk_free_rate(tbill_yield: pd.Series) -> float:
+    """Average annual risk-free rate from 3-month T-bill yields quoted in percent (^IRX)."""
+    return float(tbill_yield.mean()) / 100
