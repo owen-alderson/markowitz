@@ -10,3 +10,12 @@ TRADING_DAYS = 252
 def daily_returns(prices: pd.DataFrame) -> pd.DataFrame:
     """Simple daily returns, (P_t - P_{t-1}) / P_{t-1}. The first day has none and is dropped."""
     return prices.pct_change().dropna()
+
+
+def expected_returns(returns: pd.DataFrame, periods: int = TRADING_DAYS) -> pd.Series:
+    """Annualised expected return of each asset: the mean daily return times 252.
+
+    This is the arithmetic mean, the quantity mean-variance optimization works with. It is
+    higher than the compound (geometric) growth rate, more so for volatile assets.
+    """
+    return returns.mean() * periods
