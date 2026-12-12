@@ -59,3 +59,29 @@ def walk_forward_weights(
         rf = risk_free_rate(tbill_yield.loc[window.index[0] : date])
         rows[date] = strategy(window, rf)
     return pd.DataFrame.from_dict(rows, orient="index").rename_axis("Date")
+
+
+def holding_periods(returns: pd.DataFrame, weights: pd.DataFrame) -> pd.Series:
+    """For each day, the rebalance date whose weights are held: the latest one before that day.
+
+    Weights chosen at a day's close earn returns from the next day on. Days before the first
+    rebalance are left out.
+    """
+    dates = pd.Series(weights.index, index=weights.index)
+    return dates.reindex(returns.index, method="ffill").shift(1).dropna()
+
+
+def _hold(period_returns: pd.DataFrame, weights: pd.Series) -> pd.Series:
+    """Daily returns from buying ``weights`` and holding them, letting them drift with prices."""
+    growth = (1 + period_returns).cumprod()  # what $1 in each asset has grown to
+    value = growth @ weights
+    daily = value.pct_change()
+    daily.iloc[0] = value.iloc[0] - 1
+    return daily
+
+
+def portfolio_returns(returns: pd.DataFrame, weights: pd.DataFrame) -> pd.Series:
+    """Daily returns of a portfolio rebalanced to ``weights`` on each of its dates."""
+    held = holding_periods(returns, weights)
+    periods = returns.loc[held.index].groupby(held)
+    return pd.concat(_hold(period, weights.loc[date]) for date, period in periods)
