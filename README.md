@@ -102,18 +102,6 @@ ruff check . && ruff format --check .
 | `markowitz/plot.py` | The chart |
 | `markowitz/__main__.py` | The command line |
 
-## How it was built
-
-One pull request per step, each with its own tests:
-
-1. [#1](https://github.com/owen-alderson/markowitz/pull/1) Package, tests and CI
-2. [#2](https://github.com/owen-alderson/markowitz/pull/2) Price data
-3. [#3](https://github.com/owen-alderson/markowitz/pull/3) Expected returns and the covariance matrix
-4. [#4](https://github.com/owen-alderson/markowitz/pull/4) Random portfolios
-5. [#5](https://github.com/owen-alderson/markowitz/pull/5) The optimizer and the efficient frontier
-6. [#6](https://github.com/owen-alderson/markowitz/pull/6) The chart
-7. [#7](https://github.com/owen-alderson/markowitz/pull/7) Command line and write-up
-
 ## License
 
 MIT
