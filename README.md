@@ -79,7 +79,7 @@ The hindsight row holds the max-Sharpe weights solved on all 2016-2025 data for 
 What the backtest shows:
 
 - **Hindsight flatters the method.** Choosing weights without seeing the future cut the Sharpe ratio from 1.18 to 0.91 and annual growth from 20.1% to 15.0%.
-- **It still beat SPY on risk-adjusted terms.** The real max-Sharpe strategy ran at two-thirds of SPY's volatility, with a smaller worst drawdown and a higher Sharpe ratio (0.91 against 0.72). SPY still grew slightly faster.
+- **It had a higher Sharpe ratio than SPY, but not a significantly higher one.** The real max-Sharpe strategy ran at two-thirds of SPY's volatility, with a smaller worst drawdown and a Sharpe ratio of 0.91 against 0.72. Over seven years each Sharpe ratio is uncertain by about ±0.45, so the data cannot separate the two. SPY grew slightly faster.
 - **Correlations change.** Going into 2022 the strategy held about 40% in long-term Treasuries, because over the previous three years bonds had risen when stocks fell. In 2022 both fell together and the strategy lost 24%, more than SPY.
 - **The weights are unstable.** The max-Sharpe portfolio was 95% SPY in January 2024 and 74% gold a year later. Small changes in the estimated returns swing the answer, so the strategy trades 2.7 times its value a year. At 10 basis points that costs about 0.27% a year.
 
@@ -89,6 +89,8 @@ What the backtest shows:
 - **Backward-looking.** Ten years of returns say little about the next ten. The backtest avoids hindsight, but its seven years are still one sample, not a forecast.
 - **Long-only, with simple costs.** No short selling or leverage. The backtest charges a flat 10 basis points on turnover and ignores taxes, bid-ask spreads that widen in a crisis, and the price impact of large trades.
 - **Volatility as risk.** The model only sees variance. It ignores fat tails, drawdowns and correlations that rise in a crisis.
+
+I reviewed the project afterwards for weaknesses, each measured on the data, and wrote down what I would do differently: [docs/lessons.md](docs/lessons.md).
 
 ## Usage
 
@@ -130,6 +132,7 @@ ruff check . && ruff format --check .
 | `markowitz/performance.py` | Growth, volatility, Sharpe ratio, drawdowns, calendar-year returns |
 | `markowitz/plot.py` | The charts |
 | `markowitz/__main__.py` | The command line |
+| `analysis/weaknesses.py` | The checks behind [docs/lessons.md](docs/lessons.md) |
 
 ## License
 
