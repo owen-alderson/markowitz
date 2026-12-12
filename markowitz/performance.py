@@ -37,4 +37,4 @@ def summary(daily: pd.DataFrame, rf_daily: pd.Series) -> pd.DataFrame:
 
 def calendar_year_returns(daily: pd.DataFrame) -> pd.DataFrame:
     """Each strategy's compound return in each calendar year."""
-    return (1 + daily).groupby(daily.index.year).prod() - 1
+    return (1 + daily).groupby(daily.index.year.rename("year")).prod() - 1

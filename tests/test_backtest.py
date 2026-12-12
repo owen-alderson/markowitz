@@ -112,3 +112,24 @@ def test_trading_costs_come_out_of_returns():
     daily, turnover = portfolio_returns(returns, weights, cost_bps=10)
     assert turnover.tolist() == pytest.approx([1.0, 2.0])  # buy A; sell all of A, buy B
     assert daily.tolist() == pytest.approx([-0.001, 0.0, -0.002, 0.0])
+
+
+def test_command_line_backtest_on_the_stored_data(capsys, tmp_path):
+    from pathlib import Path
+
+    from markowitz.backtest import main
+
+    data = Path(__file__).resolve().parents[1] / "data"
+    chart = tmp_path / "backtest.png"
+    main(
+        [
+            "--prices", str(data / "prices.csv"),
+            "--tbill", str(data / "tbill_3m.csv"),
+            "--chart", str(chart),
+        ]
+    )  # fmt: skip
+    out = capsys.readouterr().out
+    assert "Out of sample: 2019-02-01 to 2025-12-31 (1,739 trading days)" in out
+    for row in ("max Sharpe", "min volatility", "equal weight", "SPY only", "hindsight", "2022"):
+        assert row in out
+    assert chart.read_bytes()[:4] == b"\x89PNG"
