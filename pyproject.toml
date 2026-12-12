@@ -24,6 +24,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+fetch = ["yfinance>=0.2.40"]
 dev = ["pytest>=8", "ruff>=0.8"]
 
 [project.urls]
