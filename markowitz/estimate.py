@@ -19,3 +19,12 @@ def expected_returns(returns: pd.DataFrame, periods: int = TRADING_DAYS) -> pd.S
     higher than the compound (geometric) growth rate, more so for volatile assets.
     """
     return returns.mean() * periods
+
+
+def covariance_matrix(returns: pd.DataFrame, periods: int = TRADING_DAYS) -> pd.DataFrame:
+    """Annualised sample covariance matrix of the assets' daily returns.
+
+    Daily returns are treated as independent from day to day, so variances and covariances
+    scale linearly with time: annual = daily * 252.
+    """
+    return returns.cov() * periods
