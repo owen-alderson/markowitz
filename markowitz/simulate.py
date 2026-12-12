@@ -26,3 +26,10 @@ def simulate_portfolios(
     ret, vol, sharpe = portfolio_performance(weights, mu, cov, risk_free)
     scores = pd.DataFrame({"return": ret, "volatility": vol, "sharpe": sharpe})
     return pd.concat([scores, pd.DataFrame(weights, columns=mu.index)], axis=1)
+
+
+def best_simulated(portfolios: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+    """The simulated portfolios with the lowest volatility and the highest Sharpe ratio."""
+    min_vol = portfolios.loc[portfolios["volatility"].idxmin()]
+    max_sharpe = portfolios.loc[portfolios["sharpe"].idxmax()]
+    return min_vol, max_sharpe

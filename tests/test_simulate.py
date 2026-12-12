@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from markowitz.portfolio import portfolio_performance
-from markowitz.simulate import random_weights, simulate_portfolios
+from markowitz.simulate import best_simulated, random_weights, simulate_portfolios
 
 MU = pd.Series({"A": 0.10, "B": 0.06, "C": 0.03})
 COV = pd.DataFrame(
@@ -41,3 +41,12 @@ def test_simulate_portfolios_is_reproducible_from_the_seed():
     first = simulate_portfolios(MU, COV, 0.02, n=100, seed=3)
     again = simulate_portfolios(MU, COV, 0.02, n=100, seed=3)
     pd.testing.assert_frame_equal(first, again)
+
+
+def test_best_simulated_picks_lowest_volatility_and_highest_sharpe():
+    portfolios = pd.DataFrame(
+        {"return": [0.05, 0.08, 0.12], "volatility": [0.10, 0.08, 0.20], "sharpe": [0.3, 0.5, 0.75]}
+    )
+    min_vol, max_sharpe = best_simulated(portfolios)
+    assert min_vol.name == 1
+    assert max_sharpe.name == 2
