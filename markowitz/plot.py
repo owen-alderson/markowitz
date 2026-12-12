@@ -102,7 +102,12 @@ def plot_backtest(daily: pd.DataFrame, weights: pd.DataFrame, weights_label: str
     weights_ax.set_ylabel(f"{weights_label} weights")
     weights_ax.set_ylim(0, 1)
     weights_ax.yaxis.set_major_formatter(PercentFormatter(1.0))
-    weights_ax.legend(loc="upper left", ncols=len(weights.columns), fontsize="small")
+    weights_ax.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.12),
+        ncols=len(weights.columns),
+        fontsize="small",
+    )
     weights_ax.set_xlabel("")
 
     for ax in (growth_ax, drawdown_ax, weights_ax):
