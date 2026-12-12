@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Sequence
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from markowitz.estimate import covariance_matrix, daily_returns, expected_returns
-from markowitz.optimize import max_sharpe, min_volatility
+from markowitz.optimize import efficient_frontier, max_sharpe, min_volatility
+from markowitz.plot import plot_frontier
 from markowitz.portfolio import portfolio_performance
 from markowitz.prices import PRICES_CSV, TBILL, TBILL_CSV, load_prices, risk_free_rate
 from markowitz.simulate import best_simulated, simulate_portfolios
@@ -35,6 +37,12 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "--portfolios", type=int, default=10_000, help="random portfolios to simulate"
     )
     parser.add_argument("--seed", type=int, default=0, help="random seed, for reproducible results")
+    parser.add_argument(
+        "--points", type=int, default=50, help="points along the efficient frontier"
+    )
+    parser.add_argument(
+        "--chart", type=Path, default=Path("docs/frontier.png"), help="where to save the chart"
+    )
     return parser.parse_args(argv)
 
 
@@ -84,6 +92,24 @@ def main(argv: Sequence[str] | None = None) -> None:
     print(stats.to_string(formatters={"return": pct, "volatility": pct, "sharpe": "{:.3f}".format}))
     print("\nWeights")
     print(weights.to_string(float_format=lambda x: f"{x:.1%}"))
+
+    fig = plot_frontier(
+        simulated,
+        efficient_frontier(mu, cov, points=args.points),
+        assets,
+        min_vol=(
+            stats.loc["min vol (solved)", "volatility"],
+            stats.loc["min vol (solved)", "return"],
+        ),
+        max_sharpe=(
+            stats.loc["max Sharpe (solved)", "volatility"],
+            stats.loc["max Sharpe (solved)", "return"],
+        ),
+        risk_free=rf,
+    )
+    args.chart.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(args.chart, dpi=150)
+    print(f"\nChart saved to {args.chart}")
 
 
 if __name__ == "__main__":
