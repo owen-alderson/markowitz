@@ -71,17 +71,35 @@ def holding_periods(returns: pd.DataFrame, weights: pd.DataFrame) -> pd.Series:
     return dates.reindex(returns.index, method="ffill").shift(1).dropna()
 
 
-def _hold(period_returns: pd.DataFrame, weights: pd.Series) -> pd.Series:
-    """Daily returns from buying ``weights`` and holding them, letting them drift with prices."""
+def _hold(period_returns: pd.DataFrame, weights: pd.Series) -> tuple[pd.Series, pd.Series]:
+    """Buy ``weights`` and hold them, letting them drift with prices.
+
+    Returns the daily portfolio returns and the drifted weights at the end of the period.
+    """
     growth = (1 + period_returns).cumprod()  # what $1 in each asset has grown to
     value = growth @ weights
     daily = value.pct_change()
     daily.iloc[0] = value.iloc[0] - 1
-    return daily
+    return daily, weights * growth.iloc[-1] / value.iloc[-1]
 
 
-def portfolio_returns(returns: pd.DataFrame, weights: pd.DataFrame) -> pd.Series:
-    """Daily returns of a portfolio rebalanced to ``weights`` on each of its dates."""
+def portfolio_returns(
+    returns: pd.DataFrame, weights: pd.DataFrame, cost_bps: float = 0.0
+) -> tuple[pd.Series, pd.Series]:
+    """Daily returns of a portfolio rebalanced to ``weights`` on each of its dates, and its
+    turnover on each date.
+
+    Turnover is the fraction of the portfolio bought plus sold to get from the drifted weights
+    back to the targets (the first purchase, from cash, is 1). Trading costs of ``cost_bps``
+    basis points per unit of turnover come out of the first day of each holding period.
+    """
     held = holding_periods(returns, weights)
-    periods = returns.loc[held.index].groupby(held)
-    return pd.concat(_hold(period, weights.loc[date]) for date, period in periods)
+    drifted = pd.Series(0.0, index=weights.columns)  # start in cash
+    pieces, turnover = [], {}
+    for date, period in returns.loc[held.index].groupby(held):
+        target = weights.loc[date]
+        turnover[date] = (target - drifted).abs().sum()
+        daily, drifted = _hold(period, target)
+        daily.iloc[0] = (1 + daily.iloc[0]) * (1 - cost_bps / 10_000 * turnover[date]) - 1
+        pieces.append(daily)
+    return pd.concat(pieces), pd.Series(turnover, name="turnover")

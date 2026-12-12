@@ -76,7 +76,7 @@ DAYS = pd.bdate_range("2024-01-01", periods=5, name="Date")
 
 def test_single_asset_portfolio_earns_that_asset(returns):
     weights = pd.DataFrame({"SPY": 1.0, "B": 0.0, "C": 0.0}, index=returns.index[[100, 400]])
-    daily = portfolio_returns(returns, weights)
+    daily, _ = portfolio_returns(returns, weights)
     assert daily.index[0] == returns.index[101]
     pd.testing.assert_series_equal(daily, returns.loc[daily.index, "SPY"], check_names=False)
 
@@ -86,13 +86,29 @@ def test_weights_drift_between_rebalances():
     # so day two returns more than day one.
     returns = pd.DataFrame({"A": 0.10, "B": 0.0}, index=DAYS[:3])
     weights = pd.DataFrame({"A": [0.5], "B": [0.5]}, index=DAYS[:1])
-    daily = portfolio_returns(returns, weights)
+    daily, _ = portfolio_returns(returns, weights)
     assert daily.tolist() == pytest.approx([0.05, 1.105 / 1.05 - 1])
 
 
 def test_each_rebalance_applies_from_the_next_day():
     returns = pd.DataFrame({"A": [0.0, 0.01, 0.02, 0.03, 0.04], "B": 0.0}, index=DAYS)
     weights = pd.DataFrame({"A": [1.0, 0.0], "B": [0.0, 1.0]}, index=DAYS[[0, 2]])
-    daily = portfolio_returns(returns, weights)
+    daily, _ = portfolio_returns(returns, weights)
     # Days 1 and 2 hold A (chosen on day 0); days 3 and 4 hold B (chosen on day 2).
     assert daily.tolist() == pytest.approx([0.01, 0.02, 0.0, 0.0])
+
+
+def test_turnover_counts_trades_back_to_target():
+    returns = pd.DataFrame({"A": 0.10, "B": 0.0}, index=DAYS[:4])
+    weights = pd.DataFrame({"A": [0.5, 0.5], "B": [0.5, 0.5]}, index=DAYS[[0, 1]])
+    _, turnover = portfolio_returns(returns, weights)
+    drifted_a = 0.55 / 1.05  # after A's 10% day
+    assert turnover.tolist() == pytest.approx([1.0, 2 * (drifted_a - 0.5)])
+
+
+def test_trading_costs_come_out_of_returns():
+    returns = pd.DataFrame({"A": 0.0, "B": 0.0}, index=DAYS)
+    weights = pd.DataFrame({"A": [1.0, 0.0], "B": [0.0, 1.0]}, index=DAYS[[0, 2]])
+    daily, turnover = portfolio_returns(returns, weights, cost_bps=10)
+    assert turnover.tolist() == pytest.approx([1.0, 2.0])  # buy A; sell all of A, buy B
+    assert daily.tolist() == pytest.approx([-0.001, 0.0, -0.002, 0.0])
