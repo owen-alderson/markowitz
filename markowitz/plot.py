@@ -7,8 +7,20 @@ from matplotlib.figure import Figure
 from matplotlib.ticker import PercentFormatter
 
 
-def plot_frontier(simulated: pd.DataFrame, frontier: pd.DataFrame) -> Figure:
-    """Risk (x) against return (y): random portfolios coloured by Sharpe ratio, and the frontier."""
+def plot_frontier(
+    simulated: pd.DataFrame,
+    frontier: pd.DataFrame,
+    *,
+    min_vol: tuple[float, float],
+    max_sharpe: tuple[float, float],
+    risk_free: float,
+) -> Figure:
+    """Risk (x) against return (y): random portfolios coloured by Sharpe ratio, the frontier,
+    and the optimal portfolios, each given as (volatility, return).
+
+    The capital market line runs from the risk-free rate through the maximum-Sharpe
+    portfolio; its slope is that portfolio's Sharpe ratio.
+    """
     fig = Figure(figsize=(10, 6.5), layout="constrained")
     ax = fig.add_subplot()
     cloud = ax.scatter(
@@ -23,6 +35,34 @@ def plot_frontier(simulated: pd.DataFrame, frontier: pd.DataFrame) -> Figure:
     fig.colorbar(cloud, ax=ax, label="Sharpe ratio")
     ax.plot(
         frontier["volatility"], frontier["return"], color="black", lw=2, label="Efficient frontier"
+    )
+    cml_x = [0.0, frontier["volatility"].max()]
+    slope = (max_sharpe[1] - risk_free) / max_sharpe[0]
+    ax.plot(
+        cml_x,
+        [risk_free + slope * x for x in cml_x],
+        color="grey",
+        ls="--",
+        lw=1,
+        label="Capital market line",
+    )
+    ax.scatter(
+        *min_vol,
+        marker="*",
+        s=350,
+        color="tab:blue",
+        edgecolors="black",
+        zorder=3,
+        label="Minimum volatility",
+    )
+    ax.scatter(
+        *max_sharpe,
+        marker="*",
+        s=350,
+        color="tab:red",
+        edgecolors="black",
+        zorder=3,
+        label="Maximum Sharpe",
     )
     ax.set_xlabel("Annual volatility")
     ax.set_ylabel("Annual expected return")
