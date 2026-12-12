@@ -39,3 +39,20 @@ def max_sharpe(mu: pd.Series, cov: pd.DataFrame, risk_free: float) -> pd.Series:
     m, sigma = mu.to_numpy(), cov.to_numpy()
     weights = _solve(lambda w: -(w @ m - risk_free) / np.sqrt(w @ sigma @ w), len(mu))
     return pd.Series(weights, index=mu.index)
+
+
+def efficient_frontier(mu: pd.Series, cov: pd.DataFrame, points: int = 50) -> pd.DataFrame:
+    """Lowest achievable volatility for a range of target returns.
+
+    The targets run from the minimum-volatility portfolio's return (below it, every
+    portfolio is beaten by one with the same risk and more return) up to the best single
+    asset's return, the most a long-only portfolio can earn.
+    """
+    m, sigma = mu.to_numpy(), cov.to_numpy()
+    lowest = min_volatility(cov).to_numpy() @ m
+    rows = []
+    for target in np.linspace(lowest, m.max(), points):
+        on_target = {"type": "eq", "fun": lambda w, t=target: w @ m - t}
+        weights = _solve(lambda w: w @ sigma @ w, len(mu), [on_target])
+        rows.append((weights @ m, np.sqrt(weights @ sigma @ weights)))
+    return pd.DataFrame(rows, columns=["return", "volatility"])
