@@ -48,3 +48,26 @@ def test_grid_summary_and_pivot(market):
     assert grid.loc[2, "quarterly"] == pytest.approx(one)
     # Equal weight holds the same weights whatever the lookback, so only the frequency matters.
     assert grid.loc[1, "monthly"] == pytest.approx(grid.loc[2, "monthly"])
+
+
+def test_command_line_grid_on_the_stored_data(capsys, tmp_path):
+    from pathlib import Path
+
+    from markowitz.sensitivity import main
+
+    data = Path(__file__).resolve().parents[1] / "data"
+    chart = tmp_path / "sensitivity.png"
+    main(
+        [
+            "--prices", str(data / "prices.csv"),
+            "--tbill", str(data / "tbill_3m.csv"),
+            "--lookbacks", "2", "3",
+            "--frequencies", "M", "Q",
+            "--chart", str(chart),
+        ]
+    )  # fmt: skip
+    out = capsys.readouterr().out
+    assert out.startswith("8 configurations, all scored from 2019-04-01 to 2025-12-31")
+    assert "max Sharpe: Sharpe ratio by lookback" in out and "min volatility:" in out
+    assert "best of 8" in out and "deflated Sharpe ratio" in out
+    assert chart.read_bytes()[:4] == b"\x89PNG"
