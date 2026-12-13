@@ -149,3 +149,22 @@ def test_command_line_backtest_on_the_stored_data(capsys, tmp_path):
         assert row in out
     assert "Sharpe 95% CI" in out and "SPY ahead" in out and "2022" in out
     assert chart.read_bytes()[:4] == b"\x89PNG"
+
+
+@pytest.mark.parametrize(
+    ("frequency", "first", "count"),
+    [("W", "2022-01-07", 77), ("M", "2022-01-31", 17), ("Q", "2022-03-31", 5)],
+)
+def test_rebalance_dates_follow_the_frequency(returns, frequency, first, count):
+    dates = rebalance_dates(returns, lookback_years=2, frequency=frequency)
+    assert dates[0] == pd.Timestamp(first)
+    assert len(dates) == count
+    periods = dates.to_period(frequency)
+    assert periods.is_unique  # one rebalance per period
+
+
+def test_walk_forward_weights_follow_the_frequency(returns, tbill):
+    weights = walk_forward_weights(
+        returns, tbill, STRATEGIES["equal weight"], lookback_years=2, frequency="Q"
+    )
+    assert list(weights.index) == list(rebalance_dates(returns, 2, "Q"))

@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from markowitz.optimize import efficient_frontier
-from markowitz.plot import plot_backtest, plot_frontier
+from markowitz.plot import plot_backtest, plot_frontier, plot_sensitivity
 from markowitz.simulate import simulate_portfolios
 
 MU = pd.Series({"A": 0.10, "B": 0.07, "C": 0.05})
@@ -76,3 +76,17 @@ def test_plot_backtest_draws_growth_drawdowns_and_weights(tmp_path):
     assert len(drawdown_ax.get_lines()) == 2
     assert weights_ax.get_ylabel() == "one weights"
     fig.savefig(tmp_path / "backtest.png")
+
+
+def test_plot_sensitivity_draws_one_labelled_heatmap_per_strategy(tmp_path):
+    grid = pd.DataFrame(
+        [[0.5, 0.6], [0.7, 0.8]],
+        index=pd.Index([1, 2], name="lookback"),
+        columns=["monthly", "quarterly"],
+    )
+    fig = plot_sensitivity({"max Sharpe": grid, "min volatility": grid - 0.2})
+    first, second, _colorbar = fig.axes
+    assert first.get_title() == "max Sharpe" and second.get_title() == "min volatility"
+    assert [t.get_text() for t in first.texts] == ["0.50", "0.60", "0.70", "0.80"]
+    assert [t.get_text() for t in first.get_yticklabels()] == ["1y", "2y"]
+    fig.savefig(tmp_path / "sensitivity.png")

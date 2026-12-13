@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
 from matplotlib.ticker import PercentFormatter
@@ -112,4 +113,24 @@ def plot_backtest(daily: pd.DataFrame, weights: pd.DataFrame, weights_label: str
 
     for ax in (growth_ax, drawdown_ax, weights_ax):
         ax.grid(alpha=0.3)
+    return fig
+
+
+def plot_sensitivity(grids: dict[str, pd.DataFrame]) -> Figure:
+    """One heatmap of Sharpe ratios per strategy, lookback down the side, frequency across."""
+    fig = Figure(figsize=(4.2 * len(grids), 4.2), layout="constrained")
+    axes = fig.subplots(1, len(grids), squeeze=False)[0]
+    values = pd.concat(grids.values()).to_numpy()
+    low, high = values.min(), values.max()
+    for ax, (name, grid) in zip(axes, grids.items(), strict=True):
+        image = ax.imshow(grid.to_numpy(), cmap="viridis", vmin=low, vmax=high, aspect="auto")
+        ax.set_xticks(range(len(grid.columns)), grid.columns)
+        ax.set_yticks(range(len(grid.index)), [f"{y}y" for y in grid.index])
+        for (row, col), value in np.ndenumerate(grid.to_numpy()):
+            colour = "black" if value > (low + high) / 2 else "white"
+            ax.text(col, row, f"{value:.2f}", ha="center", va="center", color=colour)
+        ax.set_title(name)
+        ax.set_xlabel("Rebalance")
+        ax.set_ylabel("Lookback")
+    fig.colorbar(image, ax=axes.tolist(), label="Sharpe ratio")
     return fig

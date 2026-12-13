@@ -84,6 +84,17 @@ What the backtest shows:
 - **Correlations change.** Going into 2022 the strategy held about 40% in long-term Treasuries, because over the previous three years bonds had risen when stocks fell. In 2022 both fell together and the strategy lost 24%, more than SPY.
 - **The weights are unstable.** The max-Sharpe portfolio was 95% SPY in January 2024 and 74% gold a year later. Small changes in the estimated returns swing the answer, so the strategy trades 2.7 times its value a year. At 10 basis points that costs about 0.27% a year.
 
+### How much the result depends on the settings
+
+The backtest above uses one setting I chose without testing: a three-year lookback, rebalanced monthly. The sensitivity grid reruns it for every lookback from one to five years and every rebalance frequency (weekly, monthly, quarterly), 15 settings for each of the two optimized strategies. All 30 are scored on the same dates, April 2021 to December 2025, the period the five-year lookback covers.
+
+![Sharpe ratio by lookback and rebalance frequency, for max Sharpe and min volatility](docs/sensitivity.png)
+
+- **Short lookbacks hurt max Sharpe.** With one or two years of history it scored 0.36 to 0.79; with three to five years, 0.82 to 0.93. A one-year mean return is noise, and the optimizer chases it.
+- **Rebalancing less often never scored worse.** In every row of the max-Sharpe grid, quarterly scored at least as well as monthly, and monthly better than weekly. Trading less often means reacting less to noise: turnover runs from 1,676% a year (one-year lookback, weekly) down to 68% (five years, quarterly).
+- **Min volatility barely moves** (0.43 to 0.55), because it uses only the covariance matrix, which is far more stable than estimated returns.
+- **The best setting is not significant once the search is counted.** The best of the 30, max Sharpe with a three-year lookback rebalanced quarterly, scored 0.93. The deflated Sharpe ratio (Bailey & Lopez de Prado, 2014) asks how likely its true Sharpe ratio is to be above zero, given that it was picked as the best of 30. Measured against how much the 30 settings' results vary, it is 0.88; measured against the best of 30 strategies with no skill at all, it is 0.48. Both are below the usual bar of 0.95.
+
 ## Limitations
 
 - **Estimation error.** Expected returns estimated from history are noisy, and the optimizer leans hardest on the assets whose returns are most overstated. Small changes in the inputs can move the weights a lot. This is the best-known weakness of mean-variance optimization.
@@ -103,6 +114,7 @@ python -m markowitz                       # 10,000 portfolios, seed 0, writes do
 python -m markowitz --portfolios 50000 --seed 7 --risk-free 0.04
 python -m markowitz.backtest              # 3-year lookback, 10 bps costs, writes docs/backtest.png
 python -m markowitz.backtest --lookback-years 5 --cost-bps 20
+python -m markowitz.sensitivity           # 30 settings, writes docs/sensitivity.png
 ```
 
 The price data is stored in `data/`, so results are reproducible and nothing is downloaded. To refresh it from Yahoo Finance:
@@ -130,7 +142,8 @@ ruff check . && ruff format --check .
 | `markowitz/simulate.py` | Random portfolios |
 | `markowitz/optimize.py` | Minimum volatility, maximum Sharpe, efficient frontier |
 | `markowitz/backtest.py` | Walk-forward backtest and its command line |
-| `markowitz/performance.py` | Growth, volatility, Sharpe ratio, drawdowns, calendar-year returns |
+| `markowitz/performance.py` | Growth, volatility, Sharpe ratio, drawdowns, calendar-year returns, bootstrap intervals, deflated Sharpe ratio |
+| `markowitz/sensitivity.py` | The backtest over a grid of lookbacks and rebalance frequencies, and its command line |
 | `markowitz/plot.py` | The charts |
 | `markowitz/__main__.py` | The command line |
 | `analysis/weaknesses.py` | The checks behind [docs/lessons.md](docs/lessons.md) |
