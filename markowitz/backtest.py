@@ -15,9 +15,27 @@ import pandas as pd
 
 from markowitz.estimate import TRADING_DAYS, covariance_matrix, daily_returns, expected_returns
 from markowitz.optimize import max_sharpe, min_volatility
-from markowitz.performance import calendar_year_returns, daily_risk_free, summary
+from markowitz.performance import (
+    bootstrap_sharpe,
+    calendar_year_returns,
+    daily_risk_free,
+    intervals,
+    summary,
+)
 from markowitz.plot import plot_backtest
 from markowitz.prices import PRICES_CSV, TBILL, TBILL_CSV, load_prices, risk_free_rate
+
+
+def sixty_forty(assets: pd.Index) -> pd.Series:
+    """60% SPY and 40% TLT, the classic stock-bond benchmark.
+
+    A fairer yardstick than stocks alone for a portfolio that also holds bonds and gold.
+    """
+    missing = sorted({"SPY", "TLT"} - set(assets))
+    if missing:
+        raise ValueError(f"the 60/40 benchmark needs SPY and TLT; missing {', '.join(missing)}")
+    return pd.Series({"SPY": 0.6, "TLT": 0.4}).reindex(assets, fill_value=0.0)
+
 
 # A strategy turns a window of past daily returns and a risk-free rate into weights.
 Strategy = Callable[[pd.DataFrame, float], pd.Series]
@@ -31,6 +49,7 @@ STRATEGIES: dict[str, Strategy] = {
     "SPY only": lambda window, rf: pd.Series(
         window.columns == "SPY", index=window.columns, dtype=float
     ),
+    "60/40": lambda window, rf: sixty_forty(window.columns),
 }
 
 
@@ -162,7 +181,15 @@ def main(argv: Sequence[str] | None = None) -> None:
         f"({len(daily):,} trading days). Weights re-estimated at each month end from the "
         f"trailing {args.lookback_years} years; trading costs {args.cost_bps:g} bps.\n"
     )
-    table = summary(daily, daily_risk_free(tbill, daily.index)).assign(turnover=turnover)
+    rf_daily = daily_risk_free(tbill, daily.index)
+    resampled = bootstrap_sharpe(daily.sub(rf_daily, axis=0))
+    ranges = intervals(resampled)
+    table = summary(daily, rf_daily).assign(turnover=turnover)
+    table.insert(
+        table.columns.get_loc("Sharpe") + 1,
+        "Sharpe 95% CI",
+        ranges["low"].map("{:.2f}".format) + " to " + ranges["high"].map("{:.2f}".format),
+    )
     pct = "{:.1%}".format
     print(
         table.to_string(
@@ -176,6 +203,26 @@ def main(argv: Sequence[str] | None = None) -> None:
         )
     )
     print("\nThe hindsight row uses weights solved on all the data, so it is not a real strategy.")
+    print(
+        "Confidence intervals come from 2,000 resampled histories built from runs of 21 trading "
+        "days."
+    )
+
+    gaps = resampled.drop(columns="SPY only").sub(resampled["SPY only"], axis=0)
+    gap_ranges = intervals(gaps)
+    gap_table = pd.DataFrame(
+        {
+            "gap": table["Sharpe"].drop("SPY only") - table.loc["SPY only", "Sharpe"],
+            "95% CI": gap_ranges["low"].map("{:+.2f}".format)
+            + " to "
+            + gap_ranges["high"].map("{:+.2f}".format),
+            "SPY ahead": (gaps <= 0).mean(),
+        }
+    )
+    print(
+        "\nSharpe ratio minus SPY's, and how often SPY comes out ahead in the resampled histories"
+    )
+    print(gap_table.to_string(formatters={"gap": "{:+.2f}".format, "SPY ahead": "{:.0%}".format}))
     print("\nCalendar-year returns")
     print(calendar_year_returns(daily).to_string(float_format=pct))
 
