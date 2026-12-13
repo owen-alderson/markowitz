@@ -53,14 +53,17 @@ STRATEGIES: dict[str, Strategy] = {
 }
 
 
-def rebalance_dates(returns: pd.DataFrame, lookback_years: int) -> pd.DatetimeIndex:
-    """The last trading day of each month, once ``lookback_years`` of history exist.
+def rebalance_dates(
+    returns: pd.DataFrame, lookback_years: int, frequency: str = "M"
+) -> pd.DatetimeIndex:
+    """The last trading day of each period (``"W"`` week, ``"M"`` month, ``"Q"`` quarter),
+    once ``lookback_years`` of history exist.
 
     The final day of the data is left out: there is nothing after it to hold through.
     """
-    month_ends = returns.groupby(returns.index.to_period("M")).tail(1).index
+    period_ends = returns.groupby(returns.index.to_period(frequency)).tail(1).index
     first_allowed = returns.index[0] + pd.DateOffset(years=lookback_years)
-    return month_ends[(month_ends >= first_allowed) & (month_ends < returns.index[-1])]
+    return period_ends[(period_ends >= first_allowed) & (period_ends < returns.index[-1])]
 
 
 def trailing_window(returns: pd.DataFrame, date: pd.Timestamp, years: int) -> pd.DataFrame:
@@ -70,14 +73,18 @@ def trailing_window(returns: pd.DataFrame, date: pd.Timestamp, years: int) -> pd
 
 
 def walk_forward_weights(
-    returns: pd.DataFrame, tbill_yield: pd.Series, strategy: Strategy, lookback_years: int
+    returns: pd.DataFrame,
+    tbill_yield: pd.Series,
+    strategy: Strategy,
+    lookback_years: int,
+    frequency: str = "M",
 ) -> pd.DataFrame:
     """The weights ``strategy`` picks on each rebalance date, one row per date.
 
     The risk-free rate is the average T-bill yield over the same trailing window.
     """
     rows = {}
-    for date in rebalance_dates(returns, lookback_years):
+    for date in rebalance_dates(returns, lookback_years, frequency):
         window = trailing_window(returns, date, lookback_years)
         rf = risk_free_rate(tbill_yield.loc[window.index[0] : date])
         rows[date] = strategy(window, rf)
