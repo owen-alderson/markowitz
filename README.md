@@ -66,20 +66,21 @@ At the end of each month it estimates expected returns and the covariance matrix
 
 ![Growth of $1, drawdowns and the max-Sharpe weights over time](docs/backtest.png)
 
-| 2019-02 to 2025-12 | CAGR | Volatility | Sharpe | Max drawdown | Turnover a year |
-|---|---:|---:|---:|---:|---:|
-| Max Sharpe | 15.0% | 13.6% | 0.91 | -30.5% | 269% |
-| Min volatility | 9.6% | 10.7% | 0.66 | -27.0% | 67% |
-| Equal weight | 10.8% | 15.1% | 0.58 | -27.3% | 29% |
-| SPY only | 16.1% | 19.8% | 0.72 | -33.7% | 0% |
-| Max Sharpe, hindsight | 20.1% | 14.2% | 1.18 | -21.4% | 30% |
+| 2019-02 to 2025-12 | CAGR | Volatility | Sharpe | Sharpe 95% CI | Max drawdown | Turnover a year |
+|---|---:|---:|---:|---:|---:|---:|
+| Max Sharpe | 15.0% | 13.6% | 0.91 | 0.22 to 1.65 | -30.5% | 269% |
+| Min volatility | 9.6% | 10.7% | 0.66 | -0.10 to 1.43 | -27.0% | 67% |
+| Equal weight | 10.8% | 15.1% | 0.58 | -0.15 to 1.37 | -27.3% | 29% |
+| SPY only | 16.1% | 19.8% | 0.72 | 0.02 to 1.49 | -33.7% | 0% |
+| 60/40 SPY/TLT | 9.0% | 12.6% | 0.54 | -0.23 to 1.32 | -27.7% | 25% |
+| Max Sharpe, hindsight | 20.1% | 14.2% | 1.18 | 0.52 to 1.90 | -21.4% | 30% |
 
-The hindsight row holds the max-Sharpe weights solved on all 2016-2025 data for the whole period. Nobody could have held that portfolio; it shows how much hindsight is worth.
+The hindsight row holds the max-Sharpe weights solved on all 2016-2025 data for the whole period. Nobody could have held that portfolio; it shows how much hindsight is worth. The confidence intervals come from a block bootstrap: 2,000 resampled histories, each built from runs of 21 consecutive trading days, so calm and stormy stretches stay together. 60/40 is 60% SPY and 40% TLT, rebalanced monthly, the usual benchmark for a portfolio of stocks and bonds.
 
 What the backtest shows:
 
 - **Hindsight flatters the method.** Choosing weights without seeing the future cut the Sharpe ratio from 1.18 to 0.91 and annual growth from 20.1% to 15.0%.
-- **It had a higher Sharpe ratio than SPY, but not a significantly higher one.** The real max-Sharpe strategy ran at two-thirds of SPY's volatility, with a smaller worst drawdown and a Sharpe ratio of 0.91 against 0.72. Over seven years each Sharpe ratio is uncertain by about ±0.45, so the data cannot separate the two. SPY grew slightly faster.
+- **It had a higher Sharpe ratio than SPY, but not a significantly higher one.** The real max-Sharpe strategy ran at two-thirds of SPY's volatility, with a smaller worst drawdown and a Sharpe ratio of 0.91 against 0.72. The gap of 0.18 has a 95% interval of -0.48 to +0.81, and SPY comes out ahead in 29% of the resampled histories, so seven years of data cannot separate the two. SPY grew slightly faster. Against 60/40 (Sharpe 0.54) the gap is larger, 0.37, but its interval (-0.14 to +0.88) still includes zero, and 60/40 comes out ahead in 8% of the resampled histories.
 - **Correlations change.** Going into 2022 the strategy held about 40% in long-term Treasuries, because over the previous three years bonds had risen when stocks fell. In 2022 both fell together and the strategy lost 24%, more than SPY.
 - **The weights are unstable.** The max-Sharpe portfolio was 95% SPY in January 2024 and 74% gold a year later. Small changes in the estimated returns swing the answer, so the strategy trades 2.7 times its value a year. At 10 basis points that costs about 0.27% a year.
 
