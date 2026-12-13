@@ -145,6 +145,7 @@ def test_command_line_backtest_on_the_stored_data(capsys, tmp_path):
     )  # fmt: skip
     out = capsys.readouterr().out
     assert "Out of sample: 2019-02-01 to 2025-12-31 (1,739 trading days)" in out
-    for row in ("max Sharpe", "min volatility", "equal weight", "SPY only", "hindsight", "2022"):
+    for row in ("max Sharpe", "min volatility", "equal weight", "SPY only", "60/40", "hindsight"):
         assert row in out
+    assert "Sharpe 95% CI" in out and "SPY ahead" in out and "2022" in out
     assert chart.read_bytes()[:4] == b"\x89PNG"
