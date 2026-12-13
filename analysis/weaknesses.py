@@ -14,7 +14,7 @@ from markowitz.backtest import (
     walk_forward_weights,
 )
 from markowitz.estimate import TRADING_DAYS, covariance_matrix, daily_returns, expected_returns
-from markowitz.performance import daily_risk_free
+from markowitz.performance import bootstrap_sharpe, daily_risk_free
 from markowitz.portfolio import portfolio_performance
 from markowitz.prices import PRICES_CSV, TBILL, TBILL_CSV, load_prices, risk_free_rate
 
@@ -25,22 +25,6 @@ COST_BPS = 10
 def sharpe(daily: pd.Series, tbill: pd.Series) -> float:
     excess = daily - daily_risk_free(tbill, daily.index)
     return excess.mean() / excess.std() * np.sqrt(TRADING_DAYS)
-
-
-def block_bootstrap_sharpe_gap(
-    excess: pd.DataFrame, block: int = 21, samples: int = 2_000, seed: int = 0
-) -> np.ndarray:
-    """Sharpe ratio of the first column minus the second, over resampled histories built from
-    blocks of consecutive days (which keeps short-run patterns such as volatility clusters)."""
-    rng = np.random.default_rng(seed)
-    x, n = excess.to_numpy(), len(excess)
-    gaps = np.empty(samples)
-    for i in range(samples):
-        starts = rng.integers(0, n - block, n // block + 1)
-        sample = x[np.concatenate([np.arange(s, s + block) for s in starts])[:n]]
-        ratios = sample.mean(axis=0) / sample.std(axis=0) * np.sqrt(TRADING_DAYS)
-        gaps[i] = ratios[0] - ratios[1]
-    return gaps
 
 
 def convex_max_sharpe(mu: np.ndarray, cov: np.ndarray, rf: float) -> np.ndarray:
@@ -77,7 +61,8 @@ def main() -> None:
         error = np.sqrt((1 + ratio**2 / 2) / years)  # Lo (2002), assuming independent returns
         print(f"   {name:15} Sharpe {ratio:.2f} +/- {error:.2f}")
     excess = daily.sub(daily_risk_free(tbill, daily.index), axis=0)
-    gaps = block_bootstrap_sharpe_gap(excess[["max Sharpe", "SPY only"]])
+    resampled = bootstrap_sharpe(excess)
+    gaps = (resampled["max Sharpe"] - resampled["SPY only"]).to_numpy()
     low, high = np.percentile(gaps, [2.5, 97.5])
     print(
         f"   max Sharpe minus SPY: {ratios['max Sharpe'] - ratios['SPY only']:.2f}, "
@@ -101,9 +86,7 @@ def main() -> None:
         print(f"   max Sharpe, {lookback}-year lookback: {sharpe(result, tbill):.2f}")
 
     print("\n4. A fairer benchmark")
-    sixty_forty = pd.DataFrame(0.0, index=weights["SPY only"].index, columns=returns.columns)
-    sixty_forty[["SPY", "TLT"]] = [0.6, 0.4]
-    result = portfolio_returns(returns, sixty_forty, COST_BPS)[0]
+    result = daily["60/40"]
     print(f"   60/40 SPY/TLT, rebalanced monthly: Sharpe {sharpe(result, tbill):.2f}")
 
     print("\n5. Is the risk forecast right?")
