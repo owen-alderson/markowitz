@@ -6,6 +6,7 @@ from markowitz.backtest import (
     STRATEGIES,
     portfolio_returns,
     rebalance_dates,
+    sixty_forty,
     trailing_window,
     walk_forward_weights,
 )
@@ -16,7 +17,7 @@ def returns() -> pd.DataFrame:
     days = pd.bdate_range("2020-01-01", "2023-06-30", name="Date")
     rng = np.random.default_rng(0)
     return pd.DataFrame(
-        rng.normal(0.0004, 0.01, (len(days), 3)), index=days, columns=["SPY", "B", "C"]
+        rng.normal(0.0004, 0.01, (len(days), 3)), index=days, columns=["SPY", "B", "TLT"]
     )
 
 
@@ -46,7 +47,7 @@ def test_trailing_window_never_looks_ahead(returns):
 def test_every_strategy_is_long_only_and_fully_invested(returns, tbill, name):
     weights = walk_forward_weights(returns, tbill, STRATEGIES[name], lookback_years=2)
     assert list(weights.index) == list(rebalance_dates(returns, 2))
-    assert list(weights.columns) == ["SPY", "B", "C"]
+    assert list(weights.columns) == ["SPY", "B", "TLT"]
     assert (weights >= -1e-12).all().all()
     np.testing.assert_allclose(weights.sum(axis=1), 1.0)
 
@@ -56,7 +57,21 @@ def test_benchmark_strategies_hold_fixed_weights(returns, tbill):
     spy = walk_forward_weights(returns, tbill, STRATEGIES["SPY only"], lookback_years=2)
     np.testing.assert_allclose(equal, 1 / 3)
     assert (spy["SPY"] == 1.0).all()
-    assert (spy[["B", "C"]] == 0.0).all().all()
+    assert (spy[["B", "TLT"]] == 0.0).all().all()
+
+
+def test_sixty_forty_holds_spy_and_tlt():
+    days = pd.bdate_range("2020-01-01", "2022-12-30", name="Date")
+    returns = pd.DataFrame(0.0, index=days, columns=["SPY", "QQQ", "TLT"])
+    tbill = pd.Series(2.0, index=days)
+    weights = walk_forward_weights(returns, tbill, STRATEGIES["60/40"], lookback_years=2)
+    assert (weights["SPY"] == 0.6).all() and (weights["TLT"] == 0.4).all()
+    assert (weights["QQQ"] == 0.0).all()
+
+
+def test_sixty_forty_needs_spy_and_tlt():
+    with pytest.raises(ValueError, match="missing TLT"):
+        sixty_forty(pd.Index(["SPY", "QQQ"]))
 
 
 def test_weights_do_not_depend_on_future_returns(returns, tbill):
@@ -75,7 +90,7 @@ DAYS = pd.bdate_range("2024-01-01", periods=5, name="Date")
 
 
 def test_single_asset_portfolio_earns_that_asset(returns):
-    weights = pd.DataFrame({"SPY": 1.0, "B": 0.0, "C": 0.0}, index=returns.index[[100, 400]])
+    weights = pd.DataFrame({"SPY": 1.0, "B": 0.0, "TLT": 0.0}, index=returns.index[[100, 400]])
     daily, _ = portfolio_returns(returns, weights)
     assert daily.index[0] == returns.index[101]
     pd.testing.assert_series_equal(daily, returns.loc[daily.index, "SPY"], check_names=False)

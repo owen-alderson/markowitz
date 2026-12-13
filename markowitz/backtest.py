@@ -19,6 +19,18 @@ from markowitz.performance import calendar_year_returns, daily_risk_free, summar
 from markowitz.plot import plot_backtest
 from markowitz.prices import PRICES_CSV, TBILL, TBILL_CSV, load_prices, risk_free_rate
 
+
+def sixty_forty(assets: pd.Index) -> pd.Series:
+    """60% SPY and 40% TLT, the classic stock-bond benchmark.
+
+    A fairer yardstick than stocks alone for a portfolio that also holds bonds and gold.
+    """
+    missing = sorted({"SPY", "TLT"} - set(assets))
+    if missing:
+        raise ValueError(f"the 60/40 benchmark needs SPY and TLT; missing {', '.join(missing)}")
+    return pd.Series({"SPY": 0.6, "TLT": 0.4}).reindex(assets, fill_value=0.0)
+
+
 # A strategy turns a window of past daily returns and a risk-free rate into weights.
 Strategy = Callable[[pd.DataFrame, float], pd.Series]
 
@@ -31,6 +43,7 @@ STRATEGIES: dict[str, Strategy] = {
     "SPY only": lambda window, rf: pd.Series(
         window.columns == "SPY", index=window.columns, dtype=float
     ),
+    "60/40": lambda window, rf: sixty_forty(window.columns),
 }
 
 
