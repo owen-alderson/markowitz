@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from scipy.stats import norm
 
 from markowitz.estimate import TRADING_DAYS
 
@@ -65,3 +66,47 @@ def intervals(resampled: pd.DataFrame, level: float = 0.95) -> pd.DataFrame:
     """The central ``level`` range of each column, as low and high columns."""
     tail = (1 - level) / 2
     return resampled.quantile([tail, 1 - tail]).T.set_axis(["low", "high"], axis=1)
+
+
+EULER_GAMMA = 0.5772156649015329
+
+
+def expected_max_sharpe(sharpe_variance: float, n_trials: int) -> float:
+    """The best Sharpe ratio expected from ``n_trials`` strategies with no skill at all.
+
+    Bailey & Lopez de Prado (2014). ``sharpe_variance`` is the variance of the trials'
+    Sharpe estimates; both are per period, not annualised. Trying more configurations raises
+    the bar a result has to clear before it means anything.
+    """
+    g = EULER_GAMMA
+    return float(
+        np.sqrt(sharpe_variance)
+        * ((1 - g) * norm.ppf(1 - 1 / n_trials) + g * norm.ppf(1 - 1 / (n_trials * np.e)))
+    )
+
+
+def probabilistic_sharpe(
+    sharpe: float, benchmark: float, observations: int, skew: float, kurtosis: float
+) -> float:
+    """Probability that the true per-period Sharpe ratio is above ``benchmark``.
+
+    Bailey & Lopez de Prado (2012). Skewed or fat-tailed returns make a Sharpe estimate less
+    reliable, so they lower the probability. ``kurtosis`` is the raw kurtosis (3 for a normal
+    distribution). With ``benchmark`` set by ``expected_max_sharpe`` this is the deflated Sharpe
+    ratio.
+    """
+    spread = np.sqrt(1 - skew * sharpe + (kurtosis - 1) / 4 * sharpe**2)
+    return float(norm.cdf((sharpe - benchmark) * np.sqrt(observations - 1) / spread))
+
+
+def deflated_sharpe(excess: pd.Series, sharpe_variance: float, n_trials: int) -> float:
+    """Probability that ``excess`` (daily returns over cash) has a true Sharpe ratio above zero,
+    after allowing for having picked it as the best of ``n_trials`` configurations."""
+    sharpe = excess.mean() / excess.std()
+    return probabilistic_sharpe(
+        sharpe,
+        expected_max_sharpe(sharpe_variance, n_trials),
+        len(excess),
+        excess.skew(),
+        excess.kurt() + 3,  # pandas gives excess kurtosis
+    )

@@ -6,8 +6,11 @@ from markowitz.performance import (
     bootstrap_sharpe,
     calendar_year_returns,
     daily_risk_free,
+    deflated_sharpe,
     drawdowns,
+    expected_max_sharpe,
     intervals,
+    probabilistic_sharpe,
     summary,
 )
 
@@ -87,3 +90,29 @@ def test_intervals_give_the_central_range():
     ranges = intervals(resampled, level=0.9)
     assert ranges.loc["S", "low"] == pytest.approx(50.95)
     assert ranges.loc["S", "high"] == pytest.approx(950.05)
+
+
+def test_deflated_sharpe_matches_the_paper_example():
+    # Bailey & Lopez de Prado (2014): 100 trials whose annual Sharpe ratios have variance 0.5,
+    # the best with an annual Sharpe of 2.5 over 5 years of 250 days, skew -3, kurtosis 10.
+    sr0 = expected_max_sharpe(0.5 / 250, 100)
+    assert sr0 == pytest.approx(0.1132, abs=5e-5)
+    assert probabilistic_sharpe(2.5 / np.sqrt(250), sr0, 1250, -3, 10) == pytest.approx(
+        0.9004, abs=5e-4
+    )
+
+
+def test_more_trials_raise_the_bar():
+    bars = [expected_max_sharpe(0.001, n) for n in (2, 10, 100, 1000)]
+    assert bars == sorted(bars)
+
+
+def test_probabilistic_sharpe_is_one_half_at_the_benchmark():
+    assert probabilistic_sharpe(0.05, 0.05, 500, 0.0, 3.0) == pytest.approx(0.5)
+
+
+def test_deflated_sharpe_falls_as_trials_rise():
+    rng = np.random.default_rng(5)
+    excess = pd.Series(rng.normal(0.0005, 0.01, 1_500))
+    values = [deflated_sharpe(excess, 1 / 1_499, n) for n in (2, 20, 200)]
+    assert values[0] > values[1] > values[2]
